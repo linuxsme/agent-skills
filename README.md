@@ -14,7 +14,7 @@ Reusable Agent Skills for GitHub maintenance, Cloudflare R2 publishing, and Linu
 |---|---|
 | `linuxsme-github` | Manage LinuxSME GitHub repositories through the GitHub CLI/API: update READMEs, publish files, maintain the `linuxsme.com` post index, and manage the weekly GitHub Actions workflow |
 | `linuxsme-r2-upload` | Upload a file to Cloudflare R2 with overwrite protection, verify the public URL and SHA-256, and return a download link |
-| `lpu-viva-builder` | Build an LPU Online MCA viva preparation pack from a textbook PDF and YouTube lecture links: question bank, cheat sheet, rapid-fire test, and print-ready PDFs |
+| `lpu-viva-builder` | Build an LPU Online MCA viva preparation pack from a textbook PDF and YouTube lecture links: question bank, cheat sheet, rapid-fire test, and print-ready PDFs. [Example output](skills/lpu-viva-builder/README.md) |
 
 ## Install
 
