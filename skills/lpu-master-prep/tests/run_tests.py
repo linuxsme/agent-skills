@@ -29,6 +29,7 @@ sys.path.insert(0, str(SCRIPTS))
 import common  # noqa: E402
 import s02_extract_book as s02  # noqa: E402
 import s04_fetch_transcripts as s04  # noqa: E402
+import s04b_import_transcripts as s04b  # noqa: E402
 
 
 def run_script(name: str, *args: str, timeout: int = 300) -> subprocess.CompletedProcess:
@@ -322,6 +323,119 @@ class MasterSkillTests(unittest.TestCase):
         r3 = run_script("s05_translation_manifest.py", "--config", str(cfg), "--strict")
         self.assertEqual(r3.returncode, 1)
         self.assertIn("missing", r3.stdout.lower())
+
+    def test_external_import_noteGPT_fallback_after_block(self):
+        cfg = self.out / "master-config.json"
+        ok(run_script("s01_prepare_subject.py", "--subject", "DEMO101", "--root", str(self.root),
+                      "--out-dir", str(self.out)), "s01")
+        ok(run_script("s02_extract_book.py", "--config", str(cfg)), "s02")
+        ok(run_script("s03_collect_lms_links.py", "--config", str(cfg), "--quiet"), "s03")
+        self.seed_transcripts()
+        # Simulate a YouTube block: video 2 never fetched, fetch-report marks it pending.
+        for p in (self.out / "transcripts").glob("02_BBBBBBBBBBB*"):
+            p.unlink()
+        r = run_script("s04_fetch_transcripts.py", "--config", str(cfg), "--max-new", "0", "--quiet")
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        report = json.loads((self.out / "transcripts" / "fetch-report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["pending"], ["BBBBBBBBBBB"])
+
+        # Helpers: safe ZIP paths and NoteGPT timestamp parsing.
+        self.assertTrue(s04b.safe_zip_name("folder/transcript.txt"))
+        self.assertFalse(s04b.safe_zip_name("../evil.txt"))
+        chunks = s04b.parse_external_file(
+            "note.txt", "00:00:01 - 00:00:10\n" + "नमस्ते विद्यार्थियों " * 12 + "\n")
+        self.assertEqual(len(chunks), 1)
+        self.assertGreater(len(chunks[0][2]), 40)
+
+        # User exports the missing lecture with NoteGPT (filename has title/code, no ID).
+        src = self.tmp / "notegpt_export"
+        src.mkdir()
+        (src / "NoteGPT_Transcript_DEMO101 - U02L01 - Demo Lecture Two.txt").write_text(
+            "00:00:01 - 00:01:00\n" + ("नमस्ते विद्यार्थियों आज हम बीटा के बारे में पढ़ेंगे। " * 12) + "\n\n"
+            "00:01:01 - 00:02:00\n" + ("यह दूसरा भाग है और इसमें बीटा के उदाहरण दिए गए हैं। " * 12) + "\n",
+            encoding="utf-8")
+        r_imp = run_script("s04b_import_transcripts.py", "--config", str(cfg), "--source", str(src),
+                           "--source-name", "NoteGPT")
+        ok(r_imp, "s04b NoteGPT fallback")
+        self.assertIn("BBBBBBBBBBB", r_imp.stdout)
+        import_report = json.loads((self.out / "transcripts" / "transcript-import-report.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(import_report["imported"]), 1)
+        self.assertEqual(import_report["imported"][0]["id"], "BBBBBBBBBBB")
+        self.assertTrue(import_report["imported"][0]["needs_translation"])
+        self.assertIn(import_report["imported"][0]["match_method"], {"video-id-filename", "title-match"})
+        idx = json.loads((self.out / "transcripts" / "_index.json").read_text(encoding="utf-8"))
+        by_id = {e["id"]: e for e in idx}
+        self.assertEqual(set(by_id), {"AAAAAAAAAAA", "BBBBBBBBBBB"})
+        self.assertEqual(by_id["BBBBBBBBBBB"]["source"], "NoteGPT external transcript")
+        self.assertEqual(by_id["AAAAAAAAAAA"]["source"] if "source" in by_id["AAAAAAAAAAA"] else "", "")
+        report2 = json.loads((self.out / "transcripts" / "fetch-report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report2["pending"], [])
+        self.assertIn("external_import", report2)
+        self.assertTrue((self.out / "transcripts" / "02_BBBBBBBBBBB.plain.txt").exists())
+
+        # Imported Hindi must still pass the strict translation gate before content generation.
+        r_s05 = run_script("s05_translation_manifest.py", "--config", str(cfg), "--strict")
+        self.assertEqual(r_s05.returncode, 1)
+        translation = (
+            "# Video 02 - Demo Lecture Two\n\n"
+            "**URL:** https://www.youtube.com/watch?v=BBBBBBBBBBB\n"
+            "**Source:** Hindi auto-captions, translated into English. Technical terms are kept in English.\n\n"
+            "Welcome students. Today we learn about beta and its examples. The first part defines beta clearly "
+            "and connects it to the earlier lecture about alpha.\n\n"
+            "The second part gives worked examples and exam points for beta. This completes the English "
+            "translation of the imported NoteGPT lecture."
+        )
+        (self.out / "transcripts" / "english" / "02_BBBBBBBBBBB_EN.md").write_text(translation, encoding="utf-8")
+        ok(run_script("s05_translation_manifest.py", "--config", str(cfg), "--strict"), "s05 after import")
+
+    def test_external_import_zip_and_explicit_map(self):
+        import zipfile
+        cfg = self.out / "master-config.json"
+        ok(run_script("s01_prepare_subject.py", "--subject", "DEMO101", "--root", str(self.root),
+                      "--out-dir", str(self.out)), "s01")
+        ok(run_script("s02_extract_book.py", "--config", str(cfg)), "s02")
+        ok(run_script("s03_collect_lms_links.py", "--config", str(cfg), "--quiet"), "s03")
+        zpath = self.tmp / "external_transcripts.zip"
+        plain1 = "Welcome to the demo lecture about alpha. " * 12
+        plain2 = "Welcome to the demo lecture about beta. " * 12
+        with zipfile.ZipFile(zpath, "w") as zf:
+            zf.writestr("exports/random name for alpha.txt", plain1)
+            zf.writestr("exports/BBBBBBBBBBB.txt", plain2)
+        map_path = self.tmp / "map.json"
+        map_path.write_text(json.dumps({
+            "AAAAAAAAAAA": {"file": "exports/random name for alpha.txt", "title": "Mapped Alpha Lecture", "lang": "en"}
+        }), encoding="utf-8")
+        r = run_script("s04b_import_transcripts.py", "--config", str(cfg), "--source", str(zpath),
+                       "--source-name", "NoteGPT", "--map", str(map_path))
+        ok(r, "s04b ZIP + map")
+        idx = json.loads((self.out / "transcripts" / "_index.json").read_text(encoding="utf-8"))
+        by_id = {e["id"]: e for e in idx}
+        self.assertEqual(set(by_id), {"AAAAAAAAAAA", "BBBBBBBBBBB"})
+        self.assertEqual(by_id["AAAAAAAAAAA"]["title"], "Mapped Alpha Lecture")
+        self.assertEqual(by_id["AAAAAAAAAAA"]["source_file"], "exports/random name for alpha.txt")
+        self.assertEqual(by_id["BBBBBBBBBBB"]["source_file"], "exports/BBBBBBBBBBB.txt")
+        imp = json.loads((self.out / "transcripts" / "transcript-import-report.json").read_text(encoding="utf-8"))
+        methods = {r["id"]: r["match_method"] for r in imp["imported"]}
+        self.assertEqual(methods["AAAAAAAAAAA"], "explicit-map")
+        self.assertEqual(methods["BBBBBBBBBBB"], "video-id-filename")
+        self.assertEqual(imp["unfilled_ids"], [])
+
+    def test_s04b_no_match_reports_guidance(self):
+        cfg = self.out / "master-config.json"
+        ok(run_script("s01_prepare_subject.py", "--subject", "DEMO101", "--root", str(self.root),
+                      "--out-dir", str(self.out)), "s01")
+        ok(run_script("s02_extract_book.py", "--config", str(cfg)), "s02")
+        ok(run_script("s03_collect_lms_links.py", "--config", str(cfg), "--quiet"), "s03")
+        src = self.tmp / "unknown_source"
+        src.mkdir()
+        (src / "something_unrelated.txt").write_text("Unrelated transcript text that will not match any lecture title. " * 5, encoding="utf-8")
+        r = run_script("s04b_import_transcripts.py", "--config", str(cfg), "--source", str(src))
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("No transcript files matched", r.stderr + r.stdout)
+        self.assertIn("--map", r.stderr + r.stdout)
+        rep = json.loads((self.out / "transcripts" / "transcript-import-report.json").read_text(encoding="utf-8"))
+        self.assertEqual(rep["imported"], [])
+        self.assertEqual(set(rep["unfilled_ids"]), {"AAAAAAAAAAA", "BBBBBBBBBBB"})
 
     def test_end_to_end_and_negative_verification(self):
         chrome = any(p and os.path.exists(p) for p in [

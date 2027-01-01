@@ -305,6 +305,14 @@ def main() -> int:
               f"rate-limited) and rerun the same command; cached videos are reused.")
     if rate_limited:
         print(f"RATE LIMITED: {rate_limit_message}. Stop fetching and wait at least 45-60 minutes before retrying.", file=sys.stderr)
+        print("Blocked? Ask the user to export the missing transcripts with a browser/external tool such as NoteGPT, "
+              "then import the folder/ZIP with: python scripts/s04b_import_transcripts.py --config \"<master-config.json>\" "
+              "--source \"<folder-or-zip>\" --source-name NoteGPT", file=sys.stderr)
+        report["suggested_fallback"] = (
+            "Use an external transcript export (e.g., NoteGPT) and run s04b_import_transcripts.py "
+            "--config <master-config.json> --source <folder-or-zip> --source-name NoteGPT"
+        )
+        write_json(out_dir / "fetch-report.json", report)
     if args.quiet:
         pass
     print(f"Index: {idx_path}")

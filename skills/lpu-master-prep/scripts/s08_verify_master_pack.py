@@ -359,8 +359,10 @@ def check_links_and_transcripts(R: Result, out: Path, code: str, transcripts: Pa
             R.add("FAIL", "transcripts-pending", f"{len(report['pending'])} unfetched pending videos")
         else:
             R.add("PASS", "transcripts-pending", "no pending videos in fetch report")
-        if report.get("rate_limited"):
-            R.add("FAIL", "transcripts-rate-limit", f"fetch was rate limited: {str(report.get('rate_limit_message', ''))[:100]}")
+        if report.get("rate_limited") and report.get("pending"):
+            R.add("FAIL", "transcripts-rate-limit", f"fetch was rate limited with pending videos: {str(report.get('rate_limit_message', ''))[:100]}")
+        elif report.get("rate_limited"):
+            R.add("WARN", "transcripts-rate-limit", "previous fetch reported rate limit, but no pending videos remain")
     else:
         R.add("WARN", "transcripts-report", "fetch-report.json missing; pending state inferred from links/index comparison")
 

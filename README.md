@@ -105,5 +105,6 @@ npx skills add https://github.com/linuxsme/agent-skills --skill lpu-master-prep
   npx skills add vercel-labs/agent-browser --skill agent-browser
   ```
 - The course folder should contain the textbook PDF next to the subject code (`<root>/<CODE>/<textbook>.pdf`) or any textbook PDF whose filename contains the code. See the [master skill README](skills/lpu-master-prep/README.md) for the complete stage commands, content gates, troubleshooting, and self-test.
+- If YouTube blocks transcript fetching (rate limit / IP block), the skill suggests exporting the missing lectures with an external browser tool such as NoteGPT. Import the downloaded folder or ZIP with `scripts/s04b_import_transcripts.py --config "<master-config.json>" --source "<folder-or-zip>" --source-name NoteGPT`; cached API transcripts are preserved.
 
 Never commit credentials, private keys, tokens, or `.aws` configuration files. Review a skill's `SKILL.md` before installing or running it.

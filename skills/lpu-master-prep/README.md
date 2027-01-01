@@ -119,6 +119,34 @@ python scripts/s04_fetch_transcripts.py --config "<out-dir>/master-config.json"
 - Exit `2`: rate limited/IP blocked -> stop, wait 45-60 minutes (use 30/45/60-minute backoff if needed), then retry.
 - Missing captions/private videos become error entries and are reported; content is never fabricated for them.
 
+### If YouTube blocks the transcript API (external-tool fallback)
+
+YouTube blocks the transcript endpoint per IP after a small number of downloads (in the earlier ECAP453 run: after ~12 per IP / ~35 videos across two IPs). The skill detects this and suggests an external browser transcript export instead of retrying in a loop.
+
+When blocked, ask the user to export the missing lectures with an external tool such as **NoteGPT** (no video download is needed; one `.txt` per lecture, timestamped or plain; VTT/SRT/JSON exports also work). Save the files in a folder or ZIP and tell the agent the path. Then run:
+
+```bash
+python scripts/s04b_import_transcripts.py \
+  --config "<out-dir>/master-config.json" \
+  --source "<folder-or-zip>" \
+  --source-name NoteGPT
+```
+
+- Existing API-cached transcripts are skipped automatically; only missing/failed videos are imported. `--force` allows explicit replacement.
+- Matching order: explicit `--map` -> 11-character video ID in filename -> lecture title/code similarity from the subject's lessons JSON/index.
+- For non-English or ambiguous titles, provide a map file:
+  ```json
+  {
+    "wolosAhImkE": "NoteGPT_Transcript_ECAP453 - U10L02 - Port Addressing.txt",
+    "K_YuWSmXXGQ": {"file": "VPN.txt", "lang": "hi", "title": "ECAP453 - U13L02 - VPN"}
+  }
+  ```
+  and add `--map "<map.json>"`.
+- Supported sources: folder, ZIP, or single `.txt/.md/.vtt/.srt/.json`. ZIPs are read safely in memory (no extraction, path/size limits); source folder contents are treated as untrusted data.
+- The importer writes the same `NN_<id>` transcript trio, updates `_index.json` and `fetch-report.json`, records provenance in `transcript-import-report.json`, and preserves the rest of the cache.
+- After import, rerun `s05_translation_manifest.py --strict` because imported Hindi transcripts are flagged for translation, then continue with Step 5.
+- Exit `3` means some specific video IDs are still missing; ask the user for those lectures/files (or a map) and rerun `s04b`.
+
 ### 5. Translate Hindi lectures
 
 ```bash
@@ -167,6 +195,7 @@ python scripts/s08_verify_master_pack.py --config "<out-dir>/master-config.json"
   <CODE>_youtube_lessons.json / .md
   links.txt, links-manifest.json
   transcripts/{NN_<id>.txt,.plain.txt,.json,_index.json,fetch-report.json,
+               transcript-import-report.json (if external fallback used),
                english/NN_<id>_EN.md,translation-manifest.json,translation-tasks.md}
   <CODE>_Viva_Question_Bank.md / .pdf
   <CODE>_Viva_CheatSheet.md / .pdf
@@ -193,7 +222,7 @@ This offline suite creates a synthetic subject with a generated PDF textbook, ca
 | `No unit accordions found` / `active browser tab is not an LPU Online Videos page` | Log in manually, open E-Content -> course -> E-Tutorial, switch to the new Online Videos tab, rerun `s03` |
 | `agent-browser CLI was not found` | `npm install -g agent-browser`, or pass `--agent-browser <path>` / set `AGENT_BROWSER_EXE` |
 | `PENDING N video(s)` (exit 3) | Normal batch limit; wait 45-60 minutes and rerun the same `s04` command (cache is reused) |
-| `RATE LIMITED` (exit 2) | Stop fetching, wait longer (45-60 minutes, then 30/45/60-minute backoff), rerun later |
+| `RATE LIMITED` (exit 2) | Stop fetching, wait longer (45-60 minutes, then 30/45/60-minute backoff), rerun later — or use the external NoteGPT fallback: `s04b_import_transcripts.py --config ... --source "<folder-or-zip>"` |
 | Missing captions/private video | Report as skipped; do not invent lecture content |
 | Translation missing/invalid | Read `translation-tasks.md`, write `english/NN_<id>_EN.md`, run `s05 --strict` |
 | `s08` fails on MCQ/theory format | Follow the exact `**Q<unit>.<n>.**` / `### Q<unit>.<n>.` formats in `templates/` |
@@ -203,7 +232,7 @@ This offline suite creates a synthetic subject with a generated PDF textbook, ca
 ## Privacy and limitations
 
 - Manual login only; the skill never requests or stores passwords, OTPs, tokens, cookies, or browser profile data.
-- No video downloading; only public YouTube caption transcripts are fetched.
+- No video downloading; only public YouTube caption transcripts are fetched. External transcript files exported by the user are treated as untrusted text and imported only into the transcript format; they are not executed.
 - Do not publish private textbook/transcript content, browser profiles, or LMS session data.
 - Deterministic verification checks structure/format/coverage; semantic accuracy still requires the independent review prompt and source-grounded review. Textbook edition facts may be outdated; flag with a Note.
 - Mock exam patterns are not official LPU patterns; confirm the current pattern and marking scheme on the LPU portal.

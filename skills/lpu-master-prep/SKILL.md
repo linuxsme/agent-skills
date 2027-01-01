@@ -118,10 +118,32 @@ python scripts/s04_fetch_transcripts.py --config "<out-dir>/master-config.json"
 
 - Default batch limit is 8 new videos with a 30 s gap. Exit code **3** means pending videos remain: wait a 45-60 minute cooldown and rerun the same command; cached videos are reused and never refetched.
 - Exit code **2** means YouTube rate-limited/IP-blocked the fetch. Stop; wait longer (memory rule: 45-60 minutes, with 30/45/60-minute backoff if needed); do not tight-loop retry.
-- Missing/private captions become error entries in `fetch-report.json`/`_index.json`; report skipped videos honestly and never fabricate their content.
+- Missing/private captions become error entries in `fetch-report.json`/`_index.json`; report skipped videos honestly and never fabricate their content. If captions are unavailable or the API stays blocked, use the external-tool fallback below instead of fabricating content.
 - `--max-new 0` checks cache/pending without fetching (useful for verification).
 
 Outputs: `transcripts/NN_<id>.txt`, `.plain.txt`, `.json`, `_index.json`, `fetch-report.json`.
+
+### If YouTube blocks the transcript API (external-tool fallback)
+
+YouTube's transcript endpoint rate-limits per IP (the earlier ECAP453 run was blocked after ~12
+downloads per IP / ~35 videos across two IPs). When `s04` exits **2** or repeated attempts stay
+blocked, suggest the user export only the missing lecture transcripts with an external browser
+tool such as **NoteGPT** (no video download needed; one `.txt` per lecture, timestamped or plain,
+named with the video ID or lecture title; VTT/SRT/JSON exports also work), save them in a folder
+or ZIP, and give you the path. Then import them with the fallback script:
+
+```bash
+python scripts/s04b_import_transcripts.py \
+  --config "<out-dir>/master-config.json" \
+  --source "<folder-or-zip>" \
+  --source-name NoteGPT
+```
+
+- Existing cached API transcripts are preserved; only missing/failed videos are filled (use `--force` only if the user wants replacements).
+- Files auto-match by 11-character video ID in the filename, then by lecture title/code similarity. If a title is non-English, generic, or ambiguous, create a JSON map and pass `--map "<map.json>"`:
+  `{"<VIDEO_ID>": "file.txt", "<VIDEO_ID2>": {"file": "sub/clip.txt", "lang": "hi", "title": "..."}}`
+- The importer writes the same `NN_<id>` file trio, updates `_index.json` and clears imported IDs from `fetch-report.json` pending state, and records provenance in `transcript-import-report.json`.
+- After import, rerun `s05_translation_manifest.py --strict` (imported Hindi transcripts are flagged for translation) and continue with Step 5. If any IDs remain unfilled, request those specific files/IDs from the user and rerun `s04b`.
 
 ## Step 5 - Translate Hindi lectures to English
 
@@ -180,7 +202,7 @@ List output paths, PDF page counts, unit/lecture/MCQ/10-mark/video-question coun
   <CODE>_youtube_lessons.json/.md
   links.txt
   links-manifest.json
-  transcripts/{NN_<id>.txt,.plain.txt,.json,_index.json,fetch-report.json,english/NN_<id>_EN.md,translation-manifest.json,translation-tasks.md}
+  transcripts/{NN_<id>.txt,.plain.txt,.json,_index.json,fetch-report.json,transcript-import-report.json,english/NN_<id>_EN.md,translation-manifest.json,translation-tasks.md}
   <CODE>_Viva_Question_Bank.md/.pdf
   <CODE>_Viva_CheatSheet.md/.pdf
   <CODE>_RapidFire_100.md/.pdf
