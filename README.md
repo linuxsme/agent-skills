@@ -15,6 +15,7 @@ Reusable Agent Skills for GitHub maintenance, Cloudflare R2 publishing, and Linu
 | `linuxsme-github` | Manage LinuxSME GitHub repositories through the GitHub CLI/API: update READMEs, publish files, maintain the `linuxsme.com` post index, and manage the weekly GitHub Actions workflow |
 | `linuxsme-r2-upload` | Upload a file to Cloudflare R2 with overwrite protection, verify the public URL and SHA-256, and return a download link |
 | `lpu-viva-builder` | Build an LPU Online MCA viva preparation pack from a textbook PDF and YouTube lecture links: question bank, cheat sheet, rapid-fire test, and print-ready PDFs. [Example output](skills/lpu-viva-builder/README.md) |
+| `lpu-lms-youtube-links` | Collect unit-wise YouTube lecture links for a requested LPU Online subject from the LMS Online Videos page using an authenticated `agent-browser` session. [Example](skills/lpu-lms-youtube-links/README.md) |
 
 ## Install
 
@@ -36,6 +37,10 @@ npx skills add https://github.com/linuxsme/agent-skills --skill linuxsme-github
 
 ```bash
 npx skills add https://github.com/linuxsme/agent-skills --skill lpu-viva-builder
+```
+
+```bash
+npx skills add https://github.com/linuxsme/agent-skills --skill lpu-lms-youtube-links
 ```
 
 ## Configuration
@@ -68,5 +73,13 @@ npx skills add https://github.com/linuxsme/agent-skills --skill lpu-viva-builder
   export R2_PROFILE="linuxsme-r2"
   export R2_CA_BUNDLE=""  # optional, path to a trusted CA bundle
   ```
+
+### `lpu-lms-youtube-links`
+
+- Install `agent-browser` and make sure a browser is available:
+  ```bash
+  npm install -g agent-browser
+  ```
+- Start a persistent `agent-browser` session and log in to the LPU Online LMS manually in the visible browser. Never put passwords or OTPs in a skill file or chat.
 
 Never commit credentials, private keys, tokens, or `.aws` configuration files. Review a skill's `SKILL.md` before installing or running it.
