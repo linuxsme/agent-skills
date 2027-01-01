@@ -1,2 +1,67 @@
-# agent-skills
-Public Agent Skills for LinuxSME: GitHub API maintenance and verified Cloudflare R2 uploads.
+<div align="center">
+
+# LinuxSME Agent Skills
+
+Reusable Agent Skills for GitHub maintenance, Cloudflare R2 publishing, and LinuxSME workflows.
+
+[Website](https://linuxsme.com/) · [YouTube](https://www.youtube.com/@linuxsme) · [GitHub](https://github.com/linuxsme)
+
+</div>
+
+## Skills
+
+| Skill | Purpose |
+|---|---|
+| `linuxsme-github` | Manage LinuxSME GitHub repositories through the GitHub CLI/API: update READMEs, publish files, maintain the `linuxsme.com` post index, and manage the weekly GitHub Actions workflow |
+| `linuxsme-r2-upload` | Upload a file to Cloudflare R2 with overwrite protection, verify the public URL and SHA-256, and return a download link |
+
+## Install
+
+Install all skills from this repository:
+
+```bash
+npx skills add linuxsme/agent-skills
+```
+
+Install one skill:
+
+```bash
+npx skills add https://github.com/linuxsme/agent-skills --skill linuxsme-r2-upload
+```
+
+```bash
+npx skills add https://github.com/linuxsme/agent-skills --skill linuxsme-github
+```
+
+## Configuration
+
+### `linuxsme-github`
+
+- Install and authenticate the GitHub CLI: `gh auth login`
+- For workflow-file changes, grant the `workflow` scope:
+  ```bash
+  gh auth refresh --hostname github.com --scopes workflow
+  ```
+- An SSH runner is optional. If used, configure:
+  ```bash
+  export LINUXSME_SSH_HOST="your-host"
+  export LINUXSME_SSH_USER="your-user"
+  export LINUXSME_SSH_PORT="22"
+  export LINUXSME_SSH_KEY="/path/to/private_key"
+  export LINUXSME_SSH_KNOWN_HOSTS="/path/to/known_hosts"
+  ```
+
+### `linuxsme-r2-upload`
+
+- Install the AWS CLI and configure an R2 S3 profile:
+  ```bash
+  aws configure --profile linuxsme-r2
+  ```
+- Configure the endpoint and optional custom CA bundle:
+  ```bash
+  export R2_ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
+  export R2_PROFILE="linuxsme-r2"
+  export R2_CA_BUNDLE=""  # optional, path to a trusted CA bundle
+  ```
+
+Never commit credentials, private keys, tokens, or `.aws` configuration files. Review a skill's `SKILL.md` before installing or running it.
