@@ -39,6 +39,18 @@ Preview of the Markdown layout:
 | 1 | 1. Lecture-01 | 18.58 min | Topic description | [https://www.youtube.com/watch?v=VIDEOID](https://www.youtube.com/watch?v=VIDEOID) |
 ```
 
+## Requirements
+
+- **Required:** the `agent-browser` CLI (`npm install -g agent-browser`) and a browser (system Chrome/Chromium or `agent-browser install`). The Python helper invokes the CLI directly.
+- **Recommended:** the companion `agent-browser` Claude skill for agent-driven LMS navigation and tab switching. It is not required by the Python helper if you navigate to the Online Videos page manually.
+- Python 3.10+.
+
+```bash
+npm install -g agent-browser
+npx skills add linuxsme/agent-skills --skill lpu-lms-youtube-links
+npx skills add vercel-labs/agent-browser --skill agent-browser   # optional companion skill
+```
+
 ## Usage
 
 1. Start an authenticated `agent-browser` session and navigate to the requested subject's **Online Videos** page in LPU LMS (manual login only).

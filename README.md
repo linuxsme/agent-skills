@@ -76,10 +76,15 @@ npx skills add https://github.com/linuxsme/agent-skills --skill lpu-lms-youtube-
 
 ### `lpu-lms-youtube-links`
 
-- Install `agent-browser` and make sure a browser is available:
+- **Required:** install the `agent-browser` CLI and make sure a browser is available (system Chrome/Chromium or `agent-browser install`). The helper script calls this CLI directly:
   ```bash
   npm install -g agent-browser
   ```
+- **Recommended, not required by the helper:** install the companion `agent-browser` Claude skill for agent-driven LMS navigation and tab switching:
+  ```bash
+  npx skills add vercel-labs/agent-browser --skill agent-browser
+  ```
+  Without the companion skill, you can navigate to the requested Online Videos page manually and still run the helper; it only needs the CLI and an active, authenticated Online Videos tab.
 - Start a persistent `agent-browser` session and log in to the LPU Online LMS manually in the visible browser. Never put passwords or OTPs in a skill file or chat.
 
 Never commit credentials, private keys, tokens, or `.aws` configuration files. Review a skill's `SKILL.md` before installing or running it.

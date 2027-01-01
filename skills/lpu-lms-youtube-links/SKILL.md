@@ -17,7 +17,12 @@ Do not use it to download videos, bypass LMS access controls, or collect links f
 
 ## Prerequisites
 
-- `agent-browser` CLI installed and working (for example `npm install -g agent-browser`). This skill pairs with the `agent-browser` skill for navigation.
+- **Required:** the `agent-browser` CLI installed and working (for example `npm install -g agent-browser`), plus a browser (system Chrome/Chromium or one installed with `agent-browser install`). The helper script calls the CLI directly.
+- **Recommended, not required by the helper:** the companion `agent-browser` Claude skill, so the agent can reliably navigate the LMS, switch tabs, and inspect pages before running the extractor:
+  ```bash
+  npx skills add vercel-labs/agent-browser --skill agent-browser
+  ```
+  Without the companion skill, you can still navigate to the requested Online Videos page yourself and run the helper; it only needs the CLI and an already-open, manually authenticated Online Videos tab.
 - A browser/profile where the user can sign in to `https://lms.lpuonline.com/` manually.
 - Python 3.10+ for the bundled helper.
 
